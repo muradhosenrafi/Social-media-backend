@@ -23,10 +23,9 @@ const registionController = async (req, res) => {
       avatar,
       profileImage,
     } = req.body;
-    username = username || req.body.name;
-
-    if (!username) {
-      return res.send("username required");
+    username = typeof username === "string" ? username.trim().toLowerCase() : "";
+    if (!/^[a-z0-9._]{3,30}$/.test(username)) {
+      return res.status(400).json({ success: false, message: "Username must be 3–30 characters using letters, numbers, dots, or underscores." });
     }
     if (!email) {
       return res.send("email required");
@@ -48,6 +47,11 @@ const registionController = async (req, res) => {
     message: "Email already exists, please login",
   });
 }
+
+    const existingUsername = await userSchema.findOne({ username });
+    if (existingUsername) {
+      return res.status(409).json({ success: false, message: "That username is already taken. Choose another one." });
+    }
 
     const hash = await bcrypt.hash(password, 10);
 
@@ -131,7 +135,7 @@ const registionController = async (req, res) => {
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: "Email already exists.",
+        message: error.keyPattern?.username ? "That username is already taken. Choose another one." : "Email already exists.",
       });
     }
 

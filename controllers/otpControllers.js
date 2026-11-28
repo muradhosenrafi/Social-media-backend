@@ -1,6 +1,7 @@
 import userSchema from "../model/userSchima.js";
 import otpGenerator from "otp-generator";
 import emailSender from "../utiles/emailSender.js";
+import { setSessionCookie } from "../utiles/session.js";
 
 const otpControllers = async (req, res) => {
   try {
@@ -48,6 +49,7 @@ const otpControllers = async (req, res) => {
     user.otp = undefined;
     user.otpExpiresAt = undefined;
     await user.save();
+    setSessionCookie(res, user._id);
 
     return res.status(200).json({
       success: true,
@@ -61,6 +63,7 @@ const otpControllers = async (req, res) => {
         lastName: user.lastName || "",
         gender: user.gender || "",
         dob: user.dob || null,
+        relationship: user.relationship || "single",
         avatar: user.avatar || user.profileImage || null,
         location: user.location || null,
       },

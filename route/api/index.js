@@ -3,7 +3,13 @@ import Registration from "./auth/registion.js";
 import Login from "./auth/login.js";
 import Otp from "./auth/otp.js"
 import passwordResetRoutes from "./auth/passwordReset.js";
+import sessionRoutes from "./auth/session.js";
 import profileRoutes from "./profile.js";
+import userRoutes from "./users.js";
+import friendRoutes from "./friends.js";
+import datingPostRoutes from "./datingPosts.js";
+import postRoutes from "./posts.js";
+import personalProfileRoutes from "./personalProfile.js";
 
 
 
@@ -13,6 +19,12 @@ _.use("/auth", Registration);
 _.use("/auth", Login);
 _.use("/auth", Otp);
 _.use("/auth", passwordResetRoutes);
+_.use("/auth", sessionRoutes);
 _.use("/profile", profileRoutes);
+_.use("/users", userRoutes);
+_.use("/friends", friendRoutes);
+_.use("/dating-posts", datingPostRoutes);
+_.use("/posts", postRoutes);
+_.use("/personal-profile", personalProfileRoutes);
 
 export default _;

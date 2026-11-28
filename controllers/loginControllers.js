@@ -4,6 +4,7 @@ import userSchema from "../model/userSchima.js";
 import bcrypt from "bcrypt";
 import { getIpLocation, needsGpsLocation } from "../utiles/ipLocation.js";
 import { getGpsLocation } from "../utiles/gpsLocation.js";
+import { setSessionCookie } from "../utiles/session.js";
 
 const loginController = async (req, res) => {
   try {
@@ -38,6 +39,10 @@ const loginController = async (req, res) => {
       return res.status(401).json({ message: "Incorrect password." });
     }
 
+    if (!user.isVerified) {
+      return res.status(403).json({ success: false, message: "Verify your email before logging in." });
+    }
+
     let location = user.location || (await getIpLocation(req.ip));
     const coordinates = req.body?.locationCoordinates;
     const requiresGps =
@@ -64,6 +69,7 @@ const loginController = async (req, res) => {
     }
 
     // login successful
+    setSessionCookie(res, user._id);
     return res.status(200).json({
       success: true,
       message: "Login successful",
@@ -75,6 +81,7 @@ const loginController = async (req, res) => {
         lastName: user.lastName || "",
         gender: user.gender || "",
         dob: user.dob || null,
+        relationship: user.relationship || "single",
         avatar: user.avatar || user.profileImage || null,
         location: location || null,
       },

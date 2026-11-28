@@ -7,7 +7,11 @@ const userSchema = new Schema({
     type: String,
     required: true,
     trim: true,
-    maxlength: 61,
+    lowercase: true,
+    minlength: 3,
+    maxlength: 30,
+    match: /^[a-z0-9._]+$/,
+    unique: true,
   },
 
   firstName: {
@@ -41,6 +45,17 @@ const userSchema = new Schema({
     type: String,
     trim: true,
     maxlength: 2048,
+  },
+
+  coverImage: {
+    type: String,
+    trim: true,
+    maxlength: 2048,
+  },
+
+  identityVerified: {
+    type: Boolean,
+    default: false,
   },
 
   relationship: {
