@@ -1,9 +1,6 @@
 import "dotenv/config";
 import nodemailer from "nodemailer";
 
-const logoUrl =
-  "https://armane-logo.muradhosenrafi.chatgpt.site/armane-logo.jpg";
-
 let transporter;
 
 function escapeHtml(value) {
@@ -62,19 +59,19 @@ export function buildOtpEmail({
     hour12: true,
   }).format(expiry);
 
-  const subject = "ARMANE — Your email verification code";
+  const subject = "DateNexa — Your email verification code";
 
   const text = `Hi ${name},
 
-Your ARMANE verification code is: ${code}
+Your DateNexa verification code is: ${code}
 
 Enter this code in the verification panel.
 It expires at ${expiryTime} (Bangladesh time).
 
 Never share this code with anyone.
-If you did not create an ARMANE account, you can ignore this email.
+If you did not create a DateNexa account, you can ignore this email.
 
-ARMANE`;
+DateNexa`;
 
   const html = `<!doctype html>
 <html lang="en">
@@ -82,14 +79,13 @@ ARMANE`;
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="format-detection" content="telephone=no">
-  <title>ARMANE email verification</title>
+  <title>DateNexa email verification</title>
   <style>
     @media only screen and (max-width: 480px) {
       .outer { padding: 20px 12px !important; }
       .content { padding: 26px 20px !important; }
       .title { font-size: 29px !important; line-height: 36px !important; }
-      .code { font-size: 34px !important; letter-spacing: 6px !important; }
-      .logo { width: 72px !important; height: 72px !important; }
+      .code { font-size: 34px !important; letter-spacing: 5px !important; }
       .brand { font-size: 19px !important; }
     }
   </style>
@@ -98,7 +94,7 @@ ARMANE`;
 <body style="margin:0;padding:0;background-color:#090b16;color:#edeaf9;font-family:Arial,Helvetica,sans-serif;">
 
   <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">
-    Your ARMANE email verification code is inside.
+    Your DateNexa email verification code is inside.
   </div>
 
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#090b16">
@@ -109,7 +105,7 @@ ARMANE`;
           style="max-width:560px;background-color:#11101f;border:1px solid #352546;border-radius:24px;overflow:hidden;">
 
           <tr>
-            <td height="3" bgcolor="#9a73ef" style="height:3px;line-height:3px;font-size:0;">
+            <td height="3" bgcolor="#f0508a" style="height:3px;line-height:3px;font-size:0;">
               &nbsp;
             </td>
           </tr>
@@ -118,23 +114,12 @@ ARMANE`;
             <td class="content" style="padding:32px 34px 28px;background-color:#171225;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
-                  <td width="96" valign="middle">
-                    <img
-                      class="logo"
-                      src="${logoUrl}"
-                      width="80"
-                      height="80"
-                      alt="ARMANE logo"
-                      style="display:block;width:80px;height:80px;border:0;border-radius:14px;background-color:#ffffff;"
-                    >
-                  </td>
-
                   <td valign="middle">
-                    <p class="brand" style="margin:0;font-size:21px;line-height:30px;font-weight:bold;letter-spacing:3px;color:#ffffff;">
-                      ARMANE<span style="color:#b899f5;">.</span>
+                    <p class="brand" style="margin:0;font-size:21px;line-height:30px;font-weight:bold;letter-spacing:2px;color:#ffffff;">
+                      DateNexa<span style="color:#ff77ad;">.</span>
                     </p>
                     <p style="margin:5px 0 0;font-size:10px;line-height:17px;letter-spacing:1.8px;color:#aa99bd;">
-                      YOUR NEXT CHAPTER
+                      CONNECTIONS THAT FEEL REAL
                     </p>
                   </td>
                 </tr>
@@ -150,7 +135,7 @@ ARMANE`;
               </p>
 
               <h1 class="title" style="margin:0;font-size:34px;line-height:43px;letter-spacing:-1px;color:#ffffff;">
-                Verify your email<span style="color:#a78bfa;">.</span>
+                Verify your email<span style="color:#ff77ad;">.</span>
               </h1>
 
               <p style="margin:24px 0 8px;font-size:14px;line-height:23px;color:#e5dff0;">
@@ -158,12 +143,12 @@ ARMANE`;
               </p>
 
               <p style="margin:0 0 25px;font-size:14px;line-height:24px;color:#a5a0b8;">
-                A fresh start is one code away. Enter the code below in your
-                ARMANE verification panel to finish creating your account.
+                Enter this code in DateNexa to verify your email and finish
+                creating your account.
               </p>
 
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
-                style="background-color:#1c152d;border:1px solid #644588;border-radius:17px;">
+                style="background-color:#291523;border:1px solid #8e3d67;border-radius:17px;">
                 <tr>
                   <td align="center" style="padding:23px 12px 21px;">
 
@@ -171,11 +156,12 @@ ARMANE`;
                       YOUR VERIFICATION CODE
                     </p>
 
-                    <code class="code" dir="ltr"
-                      style="display:block;font-family:Consolas,'Courier New',monospace;font-size:38px;line-height:54px;font-weight:bold;letter-spacing:6px;color:#f1e8ff;white-space:nowrap;user-select:all;-webkit-user-select:all;">${code}</code>
+                    <code class="code" dir="ltr" aria-label="Your six-digit verification code"
+                      style="display:block;padding:4px 8px;font-family:Consolas,'Courier New',monospace;font-size:38px;line-height:54px;font-weight:bold;letter-spacing:6px;color:#fff0f6;white-space:nowrap;user-select:all;-webkit-user-select:all;-moz-user-select:all;-ms-user-select:all;">${code}</code>
 
                     <p style="margin:12px 0 0;font-size:11px;line-height:18px;color:#aca1bd;">
-                      Double-click or long-press to select and copy.
+                      Tap and hold to select and copy on mobile, or select and
+                      copy on desktop.
                     </p>
 
                   </td>
@@ -200,7 +186,7 @@ ARMANE`;
                     </p>
                     <p style="margin:0;font-size:12px;line-height:21px;color:#8d859f;">
                       Never share this code with anyone. If you didn&rsquo;t
-                      create an ARMANE account, you can ignore this email.
+                      create a DateNexa account, you can ignore this email.
                     </p>
                   </td>
                 </tr>
@@ -211,7 +197,7 @@ ARMANE`;
         </table>
 
         <p style="margin:21px 0 0;font-size:10px;line-height:18px;letter-spacing:1.2px;color:#71677e;">
-          ARMANE &middot; A LITTLE SIMPLER. A LOT SMARTER.
+          DateNexa &middot; MEET. CONNECT. BELONG.
         </p>
 
       </td>
@@ -252,7 +238,7 @@ const emailSender = async (options) => {
 
   return transporter.sendMail({
     from: {
-      name: "ARMANE",
+      name: "DateNexa",
       address: user,
     },
     ...message,

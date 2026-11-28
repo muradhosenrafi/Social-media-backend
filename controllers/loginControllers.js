@@ -2,6 +2,8 @@ import emailRegex from "../utiles/emailRegex.js";
 import passwordRegex from "../utiles/passwordRegex.js";
 import userSchema from "../model/userSchima.js";
 import bcrypt from "bcrypt";
+import { getIpLocation, needsGpsLocation } from "../utiles/ipLocation.js";
+import { getGpsLocation } from "../utiles/gpsLocation.js";
 
 const loginController = async (req, res) => {
   try {
@@ -36,12 +38,45 @@ const loginController = async (req, res) => {
       return res.status(401).json({ message: "Incorrect password." });
     }
 
+    let location = user.location || (await getIpLocation(req.ip));
+    const coordinates = req.body?.locationCoordinates;
+    const requiresGps =
+      user.location?.source !== "geoapify-gps" && needsGpsLocation(location);
+
+    if (requiresGps && !coordinates && !req.body?.gpsUnavailable) {
+      return res.status(200).json({
+        success: false,
+        requiresGps: true,
+        message: "Allow location access to identify your area more accurately.",
+      });
+    }
+
+    if (coordinates) {
+      location = (await getGpsLocation(coordinates)) || location;
+    }
+
+    if (
+      location &&
+      (!user.location || (coordinates && location.source === "geoapify-gps"))
+    ) {
+      user.location = location;
+      await user.save();
+    }
+
     // login successful
     return res.status(200).json({
+      success: true,
       message: "Login successful",
       user: {
         id: user._id,
         email: user.email,
+        username: user.username,
+        firstName: user.firstName || "",
+        lastName: user.lastName || "",
+        gender: user.gender || "",
+        dob: user.dob || null,
+        avatar: user.avatar || user.profileImage || null,
+        location: location || null,
       },
     });
   } catch (error) {

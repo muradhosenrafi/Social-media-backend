@@ -52,6 +52,18 @@ const otpControllers = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Email verified successfully.",
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email || "",
+        phone: user.phone || "",
+        firstName: user.firstName || "",
+        lastName: user.lastName || "",
+        gender: user.gender || "",
+        dob: user.dob || null,
+        avatar: user.avatar || user.profileImage || null,
+        location: user.location || null,
+      },
     });
   } catch (error) {
     console.error("OTP error:", error.code || error.message);

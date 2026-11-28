@@ -4,12 +4,25 @@ import userSchema from "../model/userSchima.js";
 import bcrypt from "bcrypt";
 import otpGenerator from "otp-generator";
 import emailSender from "../utiles/emailSender.js";
+import { getIpLocation, needsGpsLocation } from "../utiles/ipLocation.js";
+import { getGpsLocation } from "../utiles/gpsLocation.js";
 
 
 // this post method
 const registionController = async (req, res) => {
   try {
-    let { username, email, password } = req.body;
+    let {
+      username,
+      email,
+      password,
+      firstName,
+      lastName,
+      gender,
+      dob,
+      phone,
+      avatar,
+      profileImage,
+    } = req.body;
     username = username || req.body.name;
 
     if (!username) {
@@ -47,10 +60,32 @@ const registionController = async (req, res) => {
     console.log(otp);
 
     const otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000);
+    const ipLocation = await getIpLocation(req.ip);
+    const requiresGps = needsGpsLocation(ipLocation);
+    const coordinates = req.body?.locationCoordinates;
+
+    if (requiresGps && !coordinates && !req.body?.gpsUnavailable) {
+      return res.status(200).json({
+        success: false,
+        requiresGps: true,
+        message: "Allow location access to identify your area more accurately.",
+      });
+    }
+
+    const gpsLocation = coordinates ? await getGpsLocation(coordinates) : null;
+    const location = gpsLocation || ipLocation;
 
     const data = new userSchema({
       username,
+      firstName,
+      lastName,
+      gender,
+      dob,
+      avatar,
+      profileImage,
       email,
+      phone,
+      location: location || undefined,
       password: hash,
       otp,
       otpExpiresAt,

@@ -9,7 +9,10 @@ const mongoos = () => {
     return;
   }
 
-  const uri = `mongodb+srv://${encodeURIComponent(username)}:${encodeURIComponent(password)}@cluster0.stnjdhm.mongodb.net/test?authSource=admin&appName=Cluster0`;
+  const uri = `mongodb+srv://${encodeURIComponent(username)}:${encodeURIComponent(password)}@datenesa.7yksjcw.mongodb.net/test?authSource=admin&appName=Cluster0`;
+
+
+
 
   mongoose
     .connect(uri)

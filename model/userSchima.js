@@ -6,16 +6,83 @@ const userSchema = new Schema({
   username: {
     type: String,
     required: true,
+    trim: true,
+    maxlength: 61,
+  },
+
+  firstName: {
+    type: String,
+    trim: true,
+    maxlength: 30,
+  },
+
+  lastName: {
+    type: String,
+    trim: true,
+    maxlength: 30,
+  },
+
+  gender: {
+    type: String,
+    enum: ["male", "female", "other"],
+  },
+
+  dob: {
+    type: Date,
+  },
+
+  avatar: {
+    type: String,
+    trim: true,
+    maxlength: 2048,
+  },
+
+  profileImage: {
+    type: String,
+    trim: true,
+    maxlength: 2048,
+  },
+
+  relationship: {
+    type: String,
+    enum: ["single", "in_relationship", "married"],
+    default: "single",
   },
 
   email: {
     type: String,
-    required: true,
+    trim: true,
+    lowercase: true,
+    maxlength: 254,
+  },
+
+  phone: {
+    type: String,
+    trim: true,
+    maxlength: 16,
+  },
+
+  location: {
+    type: new Schema(
+      {
+        division: { type: String, trim: true, maxlength: 100 },
+        district: { type: String, trim: true, maxlength: 100 },
+        city: { type: String, trim: true, maxlength: 100 },
+        thana: { type: String, trim: true, maxlength: 100 },
+        country: { type: String, trim: true, maxlength: 100 },
+        source: { type: String, enum: ["ipinfo", "geoapify-gps"] },
+        detectedAt: { type: Date },
+      },
+      { _id: false }
+    ),
+    default: undefined,
   },
 
   password: {
     type: String,
     required: true,
+    minlength: 8,
+    maxlength: 64,
   },
 
   isVerified: {
