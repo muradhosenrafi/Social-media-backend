@@ -64,6 +64,12 @@ const userSchema = new Schema({
     default: "single",
   },
 
+  datingRole: {
+    type: String,
+    enum: ["host", "guest", "member"],
+    default: "member",
+  },
+
   email: {
     type: String,
     trim: true,
@@ -76,6 +82,14 @@ const userSchema = new Schema({
     trim: true,
     maxlength: 16,
   },
+
+  phoneVerified: { type: Boolean, default: false, index: true },
+  phoneVerifiedAt: { type: Date, default: null },
+  pendingPhone: { type: String, trim: true, maxlength: 16, select: false },
+  phoneOtpHash: { type: String, select: false },
+  phoneOtpExpiresAt: { type: Date, select: false },
+  phoneOtpAttempts: { type: Number, default: 0, select: false },
+  phoneOtpSentAt: { type: Date, select: false },
 
   location: {
     type: new Schema(
@@ -98,6 +112,13 @@ const userSchema = new Schema({
     required: true,
     minlength: 8,
     maxlength: 64,
+  },
+
+  role: {
+    type: String,
+    enum: ["member", "admin"],
+    default: "member",
+    index: true,
   },
 
   isVerified: {
@@ -124,7 +145,7 @@ resetTokenExpiresAt: {
 },
 
 
-});
+}, { timestamps: true });
 
 // শুধু unverified user মেয়াদ শেষে delete হবে।
 userSchema.index(
@@ -136,5 +157,8 @@ userSchema.index(
     },
   }
 );
+
+userSchema.index({ role: 1 }, { unique: true, partialFilterExpression: { role: "admin" } });
+userSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phoneVerified: true, phone: { $type: "string" } } });
 
 export default mongoose.model("UserList", userSchema);

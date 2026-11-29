@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import User from "../model/userSchima.js";
 import UserFriend from "../model/userFriendSchema.js";
+import Notification from "../model/notificationSchema.js";
+import { createNotification } from "./notificationControllers.js";
 
 const publicUserFields = "username firstName lastName avatar profileImage identityVerified";
 
@@ -24,7 +26,7 @@ function summary(user) {
 function relationshipRecord(record, currentId) {
   const current = String(currentId);
   const other = String(record.userA?._id) === current ? record.userB : record.userA;
-  return { requestId: String(record._id), user: summary(other), requestedBy: String(record.requestedBy) };
+  return { requestId: String(record._id), user: summary(other), requestedBy: String(record.requestedBy), createdAt: record.createdAt };
 }
 
 export async function getFriendState(req, res) {
@@ -67,14 +69,26 @@ export async function sendFriendRequest(req, res) {
       return res.status(409).json({ success: false, message: existing.requestedBy.toString() === senderId ? "Friend request is already pending." : "This user already sent you a request." });
     }
 
+    let requestRecord;
     if (existing) {
       existing.status = "pending";
       existing.requestedBy = senderId;
       existing.respondedAt = null;
-      await existing.save();
+      requestRecord = await existing.save();
     } else {
-      await UserFriend.create({ ...pair, requestedBy: senderId, status: "pending" });
+      requestRecord = await UserFriend.create({ ...pair, requestedBy: senderId, status: "pending" });
     }
+    const sender = await User.findById(senderId).select("username firstName lastName").lean();
+    const senderName = [sender?.firstName, sender?.lastName].filter(Boolean).join(" ") || sender?.username || "Someone";
+    await createNotification({
+      recipient: targetId,
+      actor: senderId,
+      type: "friend_request",
+      title: "New friend request",
+      message: `${senderName} sent you a friend request.`,
+      href: `/profile/${encodeURIComponent(sender?.username || "")}`,
+      relatedRequest: requestRecord._id,
+    });
     return res.status(201).json({ success: true, message: "Friend request sent." });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ success: false, message: "A friend request already exists." });
@@ -100,6 +114,7 @@ export async function respondToFriendRequest(req, res) {
     record.status = action === "accept" ? "accepted" : "declined";
     record.respondedAt = new Date();
     await record.save();
+    await Notification.deleteOne({ recipient: req.auth.userId, relatedRequest: record._id });
     return res.json({ success: true, message: action === "accept" ? "Friend request accepted." : "Friend request declined." });
   } catch (error) {
     console.error("Respond to friend request error:", error.code || error.message);
@@ -113,6 +128,7 @@ export async function cancelFriendRequest(req, res) {
     if (!mongoose.Types.ObjectId.isValid(requestId)) return res.status(400).json({ success: false, message: "Invalid friend request." });
     const result = await UserFriend.deleteOne({ _id: requestId, status: "pending", requestedBy: req.auth.userId });
     if (!result.deletedCount) return res.status(404).json({ success: false, message: "Your pending request was not found." });
+    await Notification.deleteOne({ relatedRequest: requestId, recipient: { $ne: req.auth.userId } });
     return res.json({ success: true, message: "Friend request cancelled." });
   } catch (error) {
     console.error("Cancel friend request error:", error.code || error.message);

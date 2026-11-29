@@ -19,11 +19,19 @@ if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) {
 mongoos();
 
 // middleware
-app.use(express.json({ limit: "200kb" }));
+const allowedOrigins = [process.env.FRONTEND_URL || "http://localhost:3000", process.env.DASHBOARD_URL || "http://localhost:5173"]
+  .map((origin) => origin.replace(/\/+$/, ""));
+
 app.use(cors({
-  origin: (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/+$/, ""),
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error("Origin is not allowed by CORS."));
+  },
   credentials: true,
 }));
+app.use("/api/verification/submit", express.json({ limit: "12mb" }));
+app.use("/api/verification/camera-sessions", express.json({ limit: "6mb" }));
+app.use(express.json({ limit: "200kb" }));
 app.use(route);
 
 app.get("/", (req, res) => {

@@ -10,6 +10,10 @@ import friendRoutes from "./friends.js";
 import datingPostRoutes from "./datingPosts.js";
 import postRoutes from "./posts.js";
 import personalProfileRoutes from "./personalProfile.js";
+import notificationRoutes from "./notifications.js";
+import adminRoutes from "./admin.js";
+import attentionRoutes from "./attention.js";
+import verificationRoutes from "./verification.js";
 
 
 
@@ -26,5 +30,9 @@ _.use("/friends", friendRoutes);
 _.use("/dating-posts", datingPostRoutes);
 _.use("/posts", postRoutes);
 _.use("/personal-profile", personalProfileRoutes);
+_.use("/notifications", notificationRoutes);
+_.use("/admin", adminRoutes);
+_.use("/attention", attentionRoutes);
+_.use("/verification", verificationRoutes);
 
 export default _;

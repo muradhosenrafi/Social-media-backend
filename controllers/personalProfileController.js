@@ -98,7 +98,9 @@ export async function saveProfilePhoto(req, res) {
       { $setOnInsert: { user: user._id } },
       { new: true, upsert: true, setDefaultsOnInsert: true }
     );
-    if (req.body?.position && photoType === "cover") {
+    // Cover uploads include an initial position too. Only handle position-only
+    // requests here; otherwise the first uploaded cover would be rejected.
+    if (!req.body?.media && req.body?.position && photoType === "cover") {
       if (!profile.coverPhoto && !user.coverImage) return res.status(404).json({ success: false, message: "Add a cover photo before repositioning it." });
       const x = Number(req.body.position.x);
       const y = Number(req.body.position.y);

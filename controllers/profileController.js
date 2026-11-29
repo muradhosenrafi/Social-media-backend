@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
-import emailRegex from "../utiles/emailRegex.js";
 import User from "../model/userSchima.js";
+import VerificationSubmission from "../model/verificationSubmissionSchema.js";
 
 function validDateOfBirth(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -20,8 +20,10 @@ export default async function updateProfileController(req, res) {
 
     const user = await User.findById(id);
     if (!user) return res.status(404).json({ success: false, message: "Profile not found." });
+    const previousIdentity = { firstName: user.firstName || "", lastName: user.lastName || "", dob: user.dob?.getTime?.() || null, gender: user.gender || "" };
 
-    const { firstName, lastName, dob, gender, relationship, email, phone } = req.body ?? {};
+    const { firstName, lastName, dob, gender, relationship, datingRole, email, phone } = req.body ?? {};
+    if (phone !== undefined) return res.status(403).json({ success: false, message: "Phone numbers can only be changed through SMS verification." });
     if (firstName !== undefined) {
       if (typeof firstName !== "string" || !firstName.trim() || firstName.trim().length > 30) return res.status(400).json({ success: false, message: "Enter a valid first name." });
       user.firstName = firstName.trim();
@@ -43,19 +45,19 @@ export default async function updateProfileController(req, res) {
       if (!["single", "in_relationship", "married"].includes(relationship)) return res.status(400).json({ success: false, message: "Choose a valid relationship status." });
       user.relationship = relationship;
     }
-    if (email !== undefined) {
-      const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
-      if (!emailRegex(normalizedEmail)) return res.status(400).json({ success: false, message: "Enter a valid email address." });
-      const existing = await User.findOne({ email: normalizedEmail, _id: { $ne: id } });
-      if (existing) return res.status(409).json({ success: false, message: "Email already exists." });
-      user.email = normalizedEmail;
+    if (datingRole !== undefined) {
+      if (!["host", "guest", "member"].includes(datingRole)) return res.status(400).json({ success: false, message: "Choose a valid dating role." });
+      user.datingRole = datingRole;
     }
-    if (phone !== undefined) {
-      const normalizedPhone = typeof phone === "string" ? phone.replace(/[\s()-]/g, "") : "";
-      if (!/^(?:\+?88)?01[3-9]\d{8}$/.test(normalizedPhone)) return res.status(400).json({ success: false, message: "Enter a valid phone number." });
-      user.phone = normalizedPhone;
+    if (email !== undefined) return res.status(403).json({ success: false, message: "Email addresses cannot be changed here." });
+    const identityChanged = previousIdentity.firstName !== (user.firstName || "") || previousIdentity.lastName !== (user.lastName || "") || previousIdentity.dob !== (user.dob?.getTime?.() || null) || previousIdentity.gender !== (user.gender || "");
+    if (identityChanged) {
+      user.identityVerified = false;
+      await VerificationSubmission.updateOne(
+        { user: user._id, status: { $in: ["pending", "verified"] } },
+        { $set: { status: "unverified", reviewedAt: new Date(), reviewedBy: null, reviewNote: "Profile identity details changed. Please submit new documents for review." } },
+      );
     }
-
     await user.save();
     return res.status(200).json({
       success: true,
@@ -67,8 +69,10 @@ export default async function updateProfileController(req, res) {
         gender: user.gender || "",
         dob: user.dob || null,
         relationship: user.relationship || "single",
+        datingRole: user.datingRole || "member",
         email: user.email || "",
         phone: user.phone || "",
+        phoneVerified: user.phoneVerified === true,
         avatar: user.avatar || user.profileImage || null,
         location: user.location || null,
       },

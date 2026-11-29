@@ -1,6 +1,7 @@
 import User from "../model/userSchima.js";
 import mongoose from "mongoose";
 import PersonalProfile from "../model/personalProfileSchema.js";
+import UserFriend from "../model/userFriendSchema.js";
 
 function profileSummary(user, personalProfile = null) {
   const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username;
@@ -97,13 +98,79 @@ export async function suggestUsernames(req, res) {
 export async function getProfileByUsername(req, res) {
   try {
     const username = String(req.params.username || "").trim().toLowerCase();
-    const user = await User.findOne({ username }).select("username firstName lastName dob gender relationship location avatar profileImage coverImage identityVerified");
+    const fields = "username firstName lastName dob gender relationship location avatar profileImage coverImage identityVerified";
+    let user = await User.findOne({ username }).select(fields);
+    // Old profile links used display names instead of usernames. Resolve a full
+    // first/last name only when it uniquely identifies one database account.
+    if (!user && username.includes(" ")) {
+      const parts = username.split(/\s+/).filter(Boolean);
+      if (parts.length >= 2) {
+        const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const matches = await User.find({
+          firstName: new RegExp(`^${escapeRegex(parts[0])}$`, "i"),
+          lastName: new RegExp(`^${escapeRegex(parts.slice(1).join(" "))}$`, "i"),
+        }).select(fields).limit(2);
+        if (matches.length === 1) user = matches[0];
+      }
+    }
     if (!user) return res.status(404).json({ success: false, message: "Profile not found." });
     const personalProfile = await PersonalProfile.findOne({ user: user._id }).lean();
     return res.json({ success: true, profile: profileSummary(user, personalProfile) });
   } catch (error) {
     console.error("Profile lookup error:", error.code || error.message);
     return res.status(500).json({ success: false, message: "Could not load the profile." });
+  }
+}
+
+export async function getProfileFriends(req, res) {
+  try {
+    const username = String(req.params.username || "").trim().toLowerCase();
+    const cursor = String(req.query.cursor || "");
+    if (cursor && !mongoose.Types.ObjectId.isValid(cursor)) return res.status(400).json({ success: false, message: "Invalid page cursor." });
+    const profileUser = await User.findOne({ username, isVerified: true }).select("_id").lean();
+    if (!profileUser) return res.status(404).json({ success: false, message: "Profile not found." });
+
+    const query = { $or: [{ userA: profileUser._id }, { userB: profileUser._id }], status: "accepted" };
+    if (cursor) query._id = { $gt: new mongoose.Types.ObjectId(cursor) };
+    const records = await UserFriend.find(query).sort({ _id: 1 }).limit(4)
+      .populate("userA", "username firstName lastName avatar profileImage")
+      .populate("userB", "username firstName lastName avatar profileImage").lean();
+    const hasMore = records.length > 3;
+    const page = records.slice(0, 3);
+    const people = page.map((record) => {
+      const user = String(record.userA?._id) === String(profileUser._id) ? record.userB : record.userA;
+      return user ? {
+        id: String(user._id), username: user.username,
+        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username,
+        avatar: user.avatar || user.profileImage || null,
+      } : null;
+    }).filter(Boolean);
+
+    const ids = people.map((person) => new mongoose.Types.ObjectId(person.id));
+    const viewerRelations = ids.length ? await UserFriend.find({
+      status: { $in: ["pending", "accepted"] },
+      $or: ids.flatMap((id) => [
+        { userA: req.auth.userId, userB: id },
+        { userA: id, userB: req.auth.userId },
+      ]),
+    }).select("userA userB requestedBy status").lean() : [];
+    const relationshipByUser = new Map();
+    for (const relation of viewerRelations) {
+      const otherId = String(relation.userA) === String(req.auth.userId) ? String(relation.userB) : String(relation.userA);
+      relationshipByUser.set(otherId, relation.status === "accepted" ? { status: "friend" } : {
+        status: String(relation.requestedBy) === String(req.auth.userId) ? "outgoing" : "incoming",
+        requestId: String(relation._id),
+      });
+    }
+    const friends = people.map((person) => ({ ...person, ...(relationshipByUser.get(person.id) || { status: "none" }) }));
+    const friendCount = await UserFriend.countDocuments({
+      $or: [{ userA: profileUser._id }, { userB: profileUser._id }],
+      status: "accepted",
+    });
+    return res.json({ success: true, friends, friendCount, nextCursor: hasMore ? String(page[page.length - 1]._id) : null });
+  } catch (error) {
+    console.error("Profile friends error:", error.code || error.message);
+    return res.status(500).json({ success: false, message: "Could not load this profile's friends." });
   }
 }
 

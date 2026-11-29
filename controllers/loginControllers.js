@@ -76,6 +76,8 @@ const loginController = async (req, res) => {
       user: {
         id: user._id,
         email: user.email,
+        phone: user.phone || "",
+        phoneVerified: user.phoneVerified === true,
         username: user.username,
         firstName: user.firstName || "",
         lastName: user.lastName || "",

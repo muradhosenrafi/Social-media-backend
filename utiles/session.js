@@ -64,8 +64,8 @@ export function requireSession(req, res, next) {
   const userId = verifySession(token);
   if (!userId) return res.status(401).json({ success: false, message: "Please log in to continue." });
   const origin = req.get("origin");
-  const allowedOrigin = (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/+$/, "");
-  if (req.method !== "GET" && origin && origin !== allowedOrigin) {
+  const allowedOrigins = [process.env.FRONTEND_URL || "http://localhost:3000", process.env.DASHBOARD_URL || "http://localhost:5173"].map((value) => value.replace(/\/+$/, ""));
+  if (req.method !== "GET" && origin && !allowedOrigins.includes(origin)) {
     return res.status(403).json({ success: false, message: "Request origin is not allowed." });
   }
   req.auth = { userId };
