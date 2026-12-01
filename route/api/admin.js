@@ -9,11 +9,16 @@ import { requireSession, setSessionCookie } from "../../utiles/session.js";
 import { requireAdmin } from "../../middlewars/requireAdmin.js";
 import { getAdminSession, getDashboardOverview, listDashboardUsers, getDashboardSettings, updateDashboardSettings } from "../../controllers/adminDashboardControllers.js";
 import { getAdminMemberDetail, getAdminVerificationDocuments, registerAdminNidFingerprint, reviewIdentityVerification } from "../../controllers/identityVerificationControllers.js";
+import { getPaymentOverview, listAdminPayments, reviewAdminPayment, listAdminWithdrawals, reviewAdminWithdrawal, getCommissionSettings, updateCommissionSettings, listPaymentAuditLog } from "../../controllers/adminPaymentControllers.js";
+import { listPartnerApplications, reviewPartnerApplication } from "../../controllers/partnerControllers.js";
+import { listAdminTopUps, reviewTopUpRequest } from "../../controllers/walletControllers.js";
 
 const router = express.Router();
 const resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
 const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
+const financeActionLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
+const commissionLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
 
 function safeSecretMatch(provided, expected) {
   if (typeof provided !== "string" || typeof expected !== "string" || !expected) return false;
@@ -97,5 +102,17 @@ router.get("/users", requireAdmin, listDashboardUsers);
 router.patch("/users/:userId/verification", requireAdmin, reviewIdentityVerification);
 router.get("/settings", requireAdmin, getDashboardSettings);
 router.put("/settings", requireAdmin, updateDashboardSettings);
+router.get("/payments/overview", requireAdmin, getPaymentOverview);
+router.get("/payments", requireAdmin, listAdminPayments);
+router.patch("/payments/:paymentId/action", requireAdmin, financeActionLimiter, reviewAdminPayment);
+router.get("/withdrawals", requireAdmin, listAdminWithdrawals);
+router.patch("/withdrawals/:withdrawalId/action", requireAdmin, financeActionLimiter, reviewAdminWithdrawal);
+router.get("/commission-settings", requireAdmin, getCommissionSettings);
+router.put("/commission-settings", requireAdmin, commissionLimiter, updateCommissionSettings);
+router.get("/payment-audit", requireAdmin, listPaymentAuditLog);
+router.get("/partners/applications", requireAdmin, listPartnerApplications);
+router.patch("/partners/:profileId/review", requireAdmin, financeActionLimiter, reviewPartnerApplication);
+router.get("/topups", requireAdmin, listAdminTopUps);
+router.patch("/topups/:topUpId/review", requireAdmin, financeActionLimiter, reviewTopUpRequest);
 
 export default router;

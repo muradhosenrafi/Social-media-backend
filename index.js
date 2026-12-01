@@ -16,8 +16,6 @@ if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) {
   app.set("trust proxy", trustProxyHops);
 }
 
-mongoos();
-
 // middleware
 const allowedOrigins = [process.env.FRONTEND_URL || "http://localhost:3000", process.env.DASHBOARD_URL || "http://localhost:5173"]
   .map((origin) => origin.replace(/\/+$/, ""));
@@ -38,6 +36,31 @@ app.get("/", (req, res) => {
   res.send("Hello World!");
 });
 
-app.listen(port, () => {
-  console.log(`Example app listening on port ${port}`);
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error.message === "Origin is not allowed by CORS.") {
+    return res.status(403).json({ success: false, message: error.message });
+  }
+  if (error.type === "entity.too.large") {
+    return res.status(413).json({ success: false, message: "The request is too large. Keep each verification image under 4 MB." });
+  }
+  if (error.type === "entity.parse.failed") {
+    return res.status(400).json({ success: false, message: "The request body is invalid JSON. Please refresh and try again." });
+  }
+  const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 500 ? error.status : 500;
+  return res.status(status).json({ success: false, message: status < 500 ? error.message : "The server could not process this request." });
 });
+
+async function start() {
+  try {
+    await mongoos();
+    app.listen(port, () => {
+      console.log(`DateNexa API listening on port ${port}.`);
+    });
+  } catch (error) {
+    console.error("Database connection failed; API server was not started:", error.message);
+    process.exitCode = 1;
+  }
+}
+
+start();

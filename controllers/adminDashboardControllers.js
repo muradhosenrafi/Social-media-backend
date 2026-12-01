@@ -1,6 +1,7 @@
 import User from "../model/userSchima.js";
 import AdminDashboard from "../model/adminDashboardSchema.js";
 import VerificationSubmission from "../model/verificationSubmissionSchema.js";
+import PartnerProfile from "../model/partnerProfileSchema.js";
 
 export async function getAdminSession(req, res) {
   try {
@@ -15,14 +16,17 @@ export async function getAdminSession(req, res) {
 
 export async function getDashboardOverview(_req, res) {
   try {
-    const [users, verifiedUsers, newUsers, recentUsers, settings] = await Promise.all([
+    const [users, verifiedUsers, newUsers, recentUsers, settings, clients, partners, pendingPartners] = await Promise.all([
       User.countDocuments({ role: { $ne: "admin" } }),
       User.countDocuments({ role: { $ne: "admin" }, isVerified: true }),
       User.countDocuments({ role: { $ne: "admin" }, createdAt: { $gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } }),
-      User.find({ role: { $ne: "admin" } }).select("firstName lastName username email isVerified createdAt").sort({ createdAt: -1 }).limit(6).lean(),
+      User.find({ role: { $ne: "admin" } }).select("firstName lastName username email isVerified avatar profileImage createdAt").sort({ createdAt: -1 }).limit(10).lean(),
       AdminDashboard.findOne({ key: "main" }).lean(),
+      User.countDocuments({ role: { $ne: "admin" }, accountType: { $ne: "partner" } }),
+      User.countDocuments({ role: { $ne: "admin" }, accountType: "partner" }),
+      PartnerProfile.countDocuments({ status: "pending" }),
     ]);
-    return res.json({ success: true, stats: { users, verifiedUsers, newUsers }, recentUsers: recentUsers.map((user) => ({ id: String(user._id), name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username, email: user.email || "", verified: user.isVerified, createdAt: user.createdAt })), settings: settings || {} });
+    return res.json({ success: true, stats: { users, verifiedUsers, newUsers, clients, partners, pendingPartners }, recentUsers: recentUsers.map((user) => ({ id: String(user._id), name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username, email: user.email || "", verified: user.isVerified, avatar: user.avatar || user.profileImage || null, createdAt: user.createdAt })), settings: settings || {} });
   } catch (error) {
     console.error("Admin overview failed:", error.code || error.message);
     return res.status(500).json({ success: false, message: "Could not load dashboard data." });
@@ -31,6 +35,8 @@ export async function getDashboardOverview(_req, res) {
 
 export async function listDashboardUsers(req, res) {
   const query = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+  const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const pageSize = 10;
   const baseFilter = { role: { $ne: "admin" } };
   if (query) {
     const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -42,8 +48,9 @@ export async function listDashboardUsers(req, res) {
   if (verification === "verified") filter.identityVerified = true;
   if (verification === "unverified") filter.identityVerified = { $ne: true };
   try {
-    const [users, total, verified, unverified] = await Promise.all([
-      User.find(filter).select("firstName lastName username email isVerified identityVerified avatar profileImage location createdAt").sort({ createdAt: -1 }).limit(100).lean(),
+    const [users, filteredTotal, total, verified, unverified] = await Promise.all([
+      User.find(filter).select("firstName lastName username email isVerified identityVerified avatar profileImage location createdAt").sort({ createdAt: -1 }).skip((page - 1) * pageSize).limit(pageSize).lean(),
+      User.countDocuments(filter),
       User.countDocuments(baseFilter),
       User.countDocuments({ ...baseFilter, identityVerified: true }),
       User.countDocuments({ ...baseFilter, identityVerified: { $ne: true } }),
@@ -51,7 +58,7 @@ export async function listDashboardUsers(req, res) {
     const submissions = users.length ? await VerificationSubmission.find({ user: { $in: users.map((user) => user._id) } }).select("user status").lean() : [];
     const reviewStatuses = new Map(submissions.map((submission) => [String(submission.user), submission.status]));
     res.set("Cache-Control", "private, no-store");
-    return res.json({ success: true, counts: { all: total, verified, unverified }, users: users.map((user) => ({ id: String(user._id), name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username, username: user.username, email: user.email || "", emailVerified: user.isVerified === true, identityVerified: user.identityVerified === true, reviewStatus: reviewStatuses.get(String(user._id)) || "none", avatar: user.avatar || user.profileImage || null, location: user.location || null, createdAt: user.createdAt })) });
+    return res.json({ success: true, counts: { all: total, verified, unverified }, pagination: { page, pageSize, total: filteredTotal, pages: Math.max(1, Math.ceil(filteredTotal / pageSize)) }, users: users.map((user) => ({ id: String(user._id), name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username, username: user.username, email: user.email || "", emailVerified: user.isVerified === true, identityVerified: user.identityVerified === true, reviewStatus: reviewStatuses.get(String(user._id)) || "none", avatar: user.avatar || user.profileImage || null, location: user.location || null, createdAt: user.createdAt })) });
   } catch (error) {
     console.error("Admin user list failed:", error.code || error.message);
     return res.status(500).json({ success: false, message: "Could not load users." });

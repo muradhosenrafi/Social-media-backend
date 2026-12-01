@@ -66,6 +66,8 @@ const otpControllers = async (req, res) => {
         dob: user.dob || null,
         relationship: user.relationship || "single",
         datingRole: user.datingRole || "member",
+        accountType: user.accountType || "client",
+        partnerStatus: user.accountType === "partner" ? "pending" : null,
         avatar: user.avatar || user.profileImage || null,
         location: user.location || null,
       },

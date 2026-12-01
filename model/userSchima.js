@@ -70,6 +70,15 @@ const userSchema = new Schema({
     default: "member",
   },
 
+  // Public registration always creates clients. Admin partner approval is the
+  // only workflow that can promote a client to a partner account.
+  accountType: {
+    type: String,
+    enum: ["client", "partner"],
+    default: "client",
+    index: true,
+  },
+
   email: {
     type: String,
     trim: true,
@@ -118,7 +127,6 @@ const userSchema = new Schema({
     type: String,
     enum: ["member", "admin"],
     default: "member",
-    index: true,
   },
 
   isVerified: {
