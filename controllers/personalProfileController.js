@@ -84,6 +84,59 @@ export async function createProfilePhotoSignature(req, res) {
   }
 }
 
+function hasValidImageSignature(file) {
+  if (!file?.buffer?.length) return false;
+  if (file.mimetype === "image/jpeg") return file.buffer.length >= 3 && file.buffer[0] === 0xff && file.buffer[1] === 0xd8 && file.buffer[2] === 0xff;
+  if (file.mimetype === "image/png") return file.buffer.length >= 8 && file.buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  return file.mimetype === "image/webp" && file.buffer.length >= 12 && file.buffer.toString("ascii", 0, 4) === "RIFF" && file.buffer.toString("ascii", 8, 12) === "WEBP";
+}
+
+export async function uploadProfilePhotoWithMulter(req, res) {
+  const { photoType } = req.params;
+  if (!photoTypeFrom(photoType)) return res.status(400).json({ success: false, message: "Select a profile or cover photo." });
+  if (!req.file || !hasValidImageSignature(req.file)) return res.status(400).json({ success: false, message: "Choose a valid JPG, PNG or WebP image." });
+
+  try {
+    const { cloudName, apiKey, apiSecret } = cloudinaryConfig();
+    const timestamp = Math.floor(Date.now() / 1000);
+    const publicId = `datenexa/profiles/${req.auth.userId}/${photoType}/${randomUUID()}`;
+    const params = { overwrite: false, public_id: publicId, timestamp };
+    const form = new FormData();
+    form.append("file", new Blob([req.file.buffer], { type: req.file.mimetype }), `photo.${req.file.mimetype.split("/")[1]}`);
+    form.append("api_key", apiKey);
+    form.append("timestamp", String(timestamp));
+    form.append("public_id", publicId);
+    form.append("overwrite", "false");
+    form.append("signature", signParams(params, apiSecret));
+
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, { method: "POST", body: form });
+    const uploaded = await response.json().catch(() => ({}));
+    if (!response.ok || !uploaded.secure_url) {
+      console.error("Cloudinary profile photo upload failed:", uploaded.error?.message || response.status);
+      return res.status(502).json({ success: false, message: "Could not upload the image to Cloudinary." });
+    }
+
+    req.body.media = {
+      secureUrl: uploaded.secure_url,
+      publicId: uploaded.public_id,
+      resourceType: uploaded.resource_type,
+      format: uploaded.format,
+      bytes: uploaded.bytes,
+      width: uploaded.width,
+      height: uploaded.height,
+      version: uploaded.version,
+      signature: uploaded.signature,
+    };
+    if (typeof req.body.position === "string") {
+      try { req.body.position = JSON.parse(req.body.position); } catch { req.body.position = null; }
+    }
+    return saveProfilePhoto(req, res);
+  } catch (error) {
+    console.error("Multer profile photo upload failed:", error.code || error.message);
+    return res.status(500).json({ success: false, message: "Could not save the profile photo." });
+  }
+}
+
 export async function saveProfilePhoto(req, res) {
   try {
     const { photoType } = req.params;

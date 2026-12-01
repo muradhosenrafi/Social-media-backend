@@ -14,6 +14,9 @@ import notificationRoutes from "./notifications.js";
 import adminRoutes from "./admin.js";
 import attentionRoutes from "./attention.js";
 import verificationRoutes from "./verification.js";
+import partnerRoutes from "./partners.js";
+import bookingRoutes from "./bookings.js";
+import walletRoutes from "./wallet.js";
 
 
 
@@ -34,5 +37,8 @@ _.use("/notifications", notificationRoutes);
 _.use("/admin", adminRoutes);
 _.use("/attention", attentionRoutes);
 _.use("/verification", verificationRoutes);
+_.use("/partners", partnerRoutes);
+_.use("/bookings", bookingRoutes);
+_.use("/wallet", walletRoutes);
 
 export default _;

@@ -84,6 +84,7 @@ const loginController = async (req, res) => {
         gender: user.gender || "",
         dob: user.dob || null,
         relationship: user.relationship || "single",
+        accountType: user.accountType || "client",
         avatar: user.avatar || user.profileImage || null,
         location: location || null,
       },

@@ -6,6 +6,7 @@ import otpGenerator from "otp-generator";
 import emailSender from "../utiles/emailSender.js";
 import { getIpLocation, needsGpsLocation } from "../utiles/ipLocation.js";
 import { getGpsLocation } from "../utiles/gpsLocation.js";
+import PartnerProfile from "../model/partnerProfileSchema.js";
 
 
 // this post method
@@ -23,6 +24,10 @@ const registionController = async (req, res) => {
       avatar,
       profileImage,
     } = req.body;
+    // Account type is selected during registration; Partner listings remain
+    // private until the Admin approves the pending profile.
+    const accountType = req.body?.accountType === "partner" ? "partner" : req.body?.accountType === "client" || !req.body?.accountType ? "client" : null;
+    if (!accountType) return res.status(400).json({ success: false, message: "Choose Client or Partner for your account type." });
     username = typeof username === "string" ? username.trim().toLowerCase() : "";
     if (!/^[a-z0-9._]{3,30}$/.test(username)) {
       return res.status(400).json({ success: false, message: "Username must be 3–30 characters using letters, numbers, dots, or underscores." });
@@ -61,7 +66,6 @@ const registionController = async (req, res) => {
       upperCaseAlphabets: false,
       specialChars: false,
     });
-    console.log(otp);
 
     const otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000);
     const ipLocation = await getIpLocation(req.ip);
@@ -94,9 +98,18 @@ const registionController = async (req, res) => {
       otp,
       otpExpiresAt,
       isVerified: false,
+      accountType,
     });
 
     await data.save();
+
+    if (accountType === "partner") {
+      try { await PartnerProfile.create({ user: data._id, status: "pending" }); }
+      catch (profileError) {
+        await userSchema.deleteOne({ _id: data._id, isVerified: false });
+        throw profileError;
+      }
+    }
 
     // Email পাঠাবে success response দেওয়ার আগে।
     try {
@@ -118,6 +131,7 @@ const registionController = async (req, res) => {
         _id: data._id,
         isVerified: false,
       });
+      if (accountType === "partner") await PartnerProfile.deleteOne({ user: data._id });
 
       return res.status(502).json({
         success: false,

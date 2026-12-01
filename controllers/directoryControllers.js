@@ -242,3 +242,53 @@ export async function listDirectoryUsers(req, res) {
     return res.status(500).json({ success: false, message: "Could not load registered users." });
   }
 }
+
+function locationMatcher(value) {
+  const normalized = String(value || "").trim().replace(/\s+division$/i, "");
+  if (!normalized) return null;
+  const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^${escaped}(?:\\s+division)?$`, "i");
+}
+
+export async function listNearbyUsers(req, res) {
+  try {
+    const current = await User.findById(req.auth.userId).select("location").lean();
+    const location = current?.location;
+    if (!location) return res.json({ success: true, users: [] });
+
+    const matchingLocations = [];
+    const division = locationMatcher(location.division);
+    if (division) matchingLocations.push({ "location.division": division });
+
+    const sameArea = {};
+    for (const field of ["district", "thana", "city"]) {
+      const matcher = locationMatcher(location[field]);
+      if (matcher) sameArea[`location.${field}`] = matcher;
+    }
+    if (Object.keys(sameArea).length) matchingLocations.push(sameArea);
+    if (!matchingLocations.length) return res.json({ success: true, users: [] });
+
+    const users = await User.find({
+      _id: { $ne: req.auth.userId },
+      isVerified: true,
+      role: { $ne: "admin" },
+      $or: matchingLocations,
+    }).select("username firstName lastName avatar profileImage identityVerified location").sort({ createdAt: -1, _id: 1 }).limit(24).lean();
+
+    const photos = users.length ? await PersonalProfile.find({ user: { $in: users.map((user) => user._id) } }).select("user profilePhoto.secureUrl").lean() : [];
+    const photoByUser = new Map(photos.map((item) => [String(item.user), item.profilePhoto?.secureUrl || null]));
+    return res.json({
+      success: true,
+      users: users.map((user) => ({
+        id: String(user._id),
+        username: user.username,
+        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username,
+        avatar: photoByUser.get(String(user._id)) || user.avatar || user.profileImage || null,
+        verified: user.identityVerified === true,
+      })),
+    });
+  } catch (error) {
+    console.error("Nearby profile lookup failed:", error.code || error.message);
+    return res.status(500).json({ success: false, message: "Could not load nearby profiles." });
+  }
+}

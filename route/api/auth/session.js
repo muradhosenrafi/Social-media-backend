@@ -22,6 +22,7 @@ router.get("/me", requireSession, async (req, res) => {
         dob: user.dob || null,
         relationship: user.relationship || "single",
         datingRole: user.datingRole || "member",
+        accountType: user.accountType || "client",
         avatar: user.avatar || user.profileImage || null,
         location: user.location || null,
       },
