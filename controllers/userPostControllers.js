@@ -6,7 +6,7 @@ const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 const VIDEO_MAX_BYTES = 100 * 1024 * 1024;
 const POST_USER_FIELDS = "username firstName lastName avatar profileImage identityVerified";
 
-function cloudinaryConfig() {
+export function cloudinaryConfig() {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
   const apiKey = process.env.CLOUDINARY_API_KEY;
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
@@ -31,7 +31,7 @@ function verifyCloudinaryResponse(media, apiSecret) {
   return expectedBytes.length === actualBytes.length && timingSafeEqual(expectedBytes, actualBytes);
 }
 
-function validateMedia(media, userId, config) {
+export function validateMedia(media, userId, config) {
   if (!media || !["image", "video"].includes(media.resourceType)) return "Choose an image or video file.";
   const maxBytes = media.resourceType === "image" ? IMAGE_MAX_BYTES : VIDEO_MAX_BYTES;
   if (!Number.isSafeInteger(media.bytes) || media.bytes < 1 || media.bytes > maxBytes) {
@@ -58,7 +58,7 @@ function validateMedia(media, userId, config) {
   return null;
 }
 
-function mediaRecord(media) {
+export function mediaRecord(media) {
   if (!media) return null;
   return {
     secureUrl: media.secureUrl,

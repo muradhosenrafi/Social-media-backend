@@ -3,8 +3,8 @@ import Notification from "../model/notificationSchema.js";
 
 const ACTOR_FIELDS = "username firstName lastName avatar profileImage identityVerified";
 
-export async function createNotification({ recipient, actor = null, type, title, message, href = null, relatedRequest = null }) {
-  return Notification.create({ recipient, actor, type, title, message, href, relatedRequest });
+export async function createNotification({ recipient, actor = null, type, title, message, href = null, relatedRequest = null, relatedDatingRequest = null }) {
+  return Notification.create({ recipient, actor, type, title, message, href, relatedRequest, relatedDatingRequest });
 }
 
 function serialize(item) {
@@ -18,6 +18,7 @@ function serialize(item) {
       avatar: actor.avatar || actor.profileImage || null,
     } : null,
     requestId: item.relatedRequest ? String(item.relatedRequest) : null,
+    datingRequestId: item.relatedDatingRequest ? String(item.relatedDatingRequest) : null,
   };
 }
 
