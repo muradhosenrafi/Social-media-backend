@@ -8,7 +8,7 @@ import profileRoutes from "./profile.js";
 import userRoutes from "./users.js";
 import friendRoutes from "./friends.js";
 import datingPostRoutes from "./datingPosts.js";
-import datingRoutes from "./dating.js";
+import datingRoutes from "./dating.routes.js";
 import postRoutes from "./posts.js";
 import personalProfileRoutes from "./personalProfile.js";
 import notificationRoutes from "./notifications.js";

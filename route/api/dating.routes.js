@@ -8,8 +8,8 @@ import {
   respondDatingRequest,
   shareDatingPost,
   toggleLikeDatingPost,
-} from "../../controllers/datingDashboardControllers.js";
-import { requireVerifiedMember } from "../../middlewars/requireVerifiedMember.js";
+} from "../../controllers/index.js";
+import { requireVerifiedMember } from "../../middlewars/index.js";
 
 const router = express.Router();
 

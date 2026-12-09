@@ -9,7 +9,7 @@ import {
   listDatingDashboardPosts,
   requestDatingPost,
   respondDatingRequest,
-} from "../controllers/datingDashboardControllers.js";
+} from "../controllers/dating.controller.js";
 
 function mockRes() {
   return {
