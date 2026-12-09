@@ -23,6 +23,7 @@ router.get("/me", requireSession, async (req, res) => {
         relationship: user.relationship || "single",
         datingRole: user.datingRole || "member",
         accountType: user.accountType || "client",
+        identityVerified: user.identityVerified === true,
         avatar: user.avatar || user.profileImage || null,
         location: user.location || null,
       },
