@@ -2,20 +2,21 @@ import userSchema from "../model/userSchima.js";
 import otpGenerator from "otp-generator";
 import emailSender from "../utiles/emailSender.js";
 import { setSessionCookie } from "../utiles/session.js";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 const otpControllers = async (req, res) => {
   try {
     const { email } = req.body;
     const otp = req.body.otp ?? req.body.code;
 
-    if (!email || !otp) {
+    if (typeof email !== "string" || !/^\d{6}$/.test(String(otp || "").trim())) {
       return res.status(400).json({
         success: false,
         message: "email and otp required",
       });
     }
 
-    const user = await userSchema.findOne({ email }).select("+otp");
+    const user = await userSchema.findOne({ email }).select("+otp +otpAttempts +sessionVersion");
 
     if (!user) {
       return res.status(404).json({
@@ -38,7 +39,14 @@ const otpControllers = async (req, res) => {
       });
     }
 
-    if (user.otp !== String(otp).trim()) {
+    const submittedHash = createHash("sha256").update(String(otp).trim()).digest();
+    const storedHash = /^[a-f0-9]{64}$/i.test(user.otp || "") ? Buffer.from(user.otp, "hex") : null;
+    const matchesHash = storedHash && storedHash.length === submittedHash.length && timingSafeEqual(storedHash, submittedHash);
+    const matchesLegacyOtp = user.otp === String(otp).trim();
+    if (!matchesHash && !matchesLegacyOtp) {
+      if ((user.otpAttempts || 0) >= 10) return res.status(429).json({ success: false, message: "Too many incorrect codes. Request a new verification email." });
+      const updated = await userSchema.updateOne({ _id: user._id, $or: [{ otpAttempts: { $lt: 10 } }, { otpAttempts: { $exists: false } }] }, { $inc: { otpAttempts: 1 } });
+      if (!updated.modifiedCount) return res.status(429).json({ success: false, message: "Too many incorrect codes. Request a new verification email." });
       return res.status(400).json({
         success: false,
         message: "Invalid OTP.",
@@ -47,9 +55,10 @@ const otpControllers = async (req, res) => {
 
     user.isVerified = true;
     user.otp = undefined;
+    user.otpAttempts = 0;
     user.otpExpiresAt = undefined;
     await user.save();
-    setSessionCookie(res, user._id);
+    setSessionCookie(res, user);
 
     return res.status(200).json({
       success: true,
@@ -85,7 +94,7 @@ export const resendOtpControllers = async (req, res) => {
       return res.status(400).json({ success: false, message: "Email is required." });
     }
 
-    const user = await userSchema.findOne({ email }).select("+otp");
+    const user = await userSchema.findOne({ email }).select("+otp +otpAttempts");
     if (!user || user.isVerified) {
       return res.status(404).json({ success: false, message: "Pending account not found. Please register again." });
     }
@@ -96,7 +105,8 @@ export const resendOtpControllers = async (req, res) => {
       upperCaseAlphabets: false,
       specialChars: false,
     });
-    user.otp = otp;
+    user.otp = createHash("sha256").update(otp).digest("hex");
+    user.otpAttempts = 0;
     user.otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000);
     await user.save();
     await emailSender({ email: user.email, username: user.username, otp, otpExpiresAt: user.otpExpiresAt });

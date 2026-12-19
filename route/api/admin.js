@@ -12,6 +12,7 @@ import { getAdminMemberDetail, getAdminVerificationDocuments, registerAdminNidFi
 import { getPaymentOverview, listAdminPayments, reviewAdminPayment, listAdminWithdrawals, reviewAdminWithdrawal, getCommissionSettings, updateCommissionSettings, listPaymentAuditLog } from "../../controllers/adminPaymentControllers.js";
 import { listPartnerApplications, reviewPartnerApplication } from "../../controllers/partnerControllers.js";
 import { listAdminTopUps, reviewTopUpRequest } from "../../controllers/walletControllers.js";
+import { deleteAdminMember } from "../../controllers/adminUserDeletionController.js";
 
 const router = express.Router();
 const resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false });
@@ -44,7 +45,7 @@ router.post("/auth/register", registerLimiter, async (req, res) => {
     const username = `${usernameBase}.${Date.now().toString(36)}`.slice(0, 30);
     const [firstName, ...lastParts] = name.trim().split(/\s+/);
     const user = await User.create({ username, firstName, lastName: lastParts.join(" ").slice(0, 30), email: normalizedEmail, password: await bcrypt.hash(password, 12), role: "admin", isVerified: true });
-    setSessionCookie(res, user._id);
+    setSessionCookie(res, user);
     return res.status(201).json({ success: true, user: { id: String(user._id), email: user.email, name: name.trim(), role: user.role } });
   } catch (error) {
     console.error("Admin registration failed:", error.code || error.message);
@@ -57,9 +58,9 @@ router.post("/auth/login", loginLimiter, async (req, res) => {
   const password = typeof req.body?.password === "string" ? req.body.password : "";
   if (!email || !password) return res.status(400).json({ success: false, message: "Enter your email and password." });
   try {
-    const user = await User.findOne({ email, role: "admin", isVerified: true });
+    const user = await User.findOne({ email, role: "admin", isVerified: true }).select("+sessionVersion");
     if (!user || !(await bcrypt.compare(password, user.password))) return res.status(401).json({ success: false, message: "Email or password is incorrect." });
-    setSessionCookie(res, user._id);
+    setSessionCookie(res, user);
     return res.json({ success: true, user: { id: String(user._id), email: user.email, name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username, role: user.role } });
   } catch (error) {
     console.error("Admin login failed:", error.code || error.message);
@@ -100,12 +101,15 @@ router.put("/users/:userId/verification/nid-fingerprint", requireAdmin, register
 router.get("/users/:userId", requireAdmin, getAdminMemberDetail);
 router.get("/users", requireAdmin, listDashboardUsers);
 router.patch("/users/:userId/verification", requireAdmin, reviewIdentityVerification);
+router.delete("/users/:userId", requireAdmin, financeActionLimiter, deleteAdminMember);
 router.get("/settings", requireAdmin, getDashboardSettings);
 router.put("/settings", requireAdmin, updateDashboardSettings);
 router.get("/payments/overview", requireAdmin, getPaymentOverview);
 router.get("/payments", requireAdmin, listAdminPayments);
 router.patch("/payments/:paymentId/action", requireAdmin, financeActionLimiter, reviewAdminPayment);
-router.get("/withdrawals", requireAdmin, listAdminWithdrawals);
+router.get("/withdrawals", requireAdmin, listAdm
+  
+  inWithdrawals);
 router.patch("/withdrawals/:withdrawalId/action", requireAdmin, financeActionLimiter, reviewAdminWithdrawal);
 router.get("/commission-settings", requireAdmin, getCommissionSettings);
 router.put("/commission-settings", requireAdmin, commissionLimiter, updateCommissionSettings);

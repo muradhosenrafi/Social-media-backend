@@ -6,7 +6,6 @@ import PaymentAuditLog from "../model/paymentAuditLogSchema.js";
 import Booking from "../model/bookingSchema.js";
 import Withdrawal from "../model/withdrawalSchema.js";
 import User from "../model/userSchima.js";
-import PartnerProfile from "../model/partnerProfileSchema.js";
 
 const PAGE_SIZE = 20;
 
@@ -18,10 +17,9 @@ export async function getPaymentInstructions(req, res) {
     const configured = Boolean(bank.bankName && bank.accountName && bank.accountNumber && bank.branch);
     return res.json({ success: true, method, configured, bank: configured ? bank : null, message: configured ? "" : "Bank receiving details have not been configured yet." });
   }
-  const fallbackNumber = "01810456068";
   const configuredNumber = method === "bkash" ? process.env.BKASH_RECEIVING_NUMBER?.trim() : process.env.NAGAD_RECEIVING_NUMBER?.trim();
-  const receiverNumber = configuredNumber || fallbackNumber;
-  return res.json({ success: true, method, configured: Boolean(receiverNumber), receiverNumber: receiverNumber || null });
+  const receiverNumber = configuredNumber || null;
+  return res.json({ success: true, method, configured: Boolean(receiverNumber), receiverNumber, message: receiverNumber ? "" : `${method} receiving details have not been configured yet.` });
 }
 
 export async function getMyWallet(req, res) {
@@ -48,7 +46,6 @@ export async function createWithdrawalRequest(req, res) {
   if (!requestId || requestId.length > 100) return res.status(400).json({ success: false, message: "A valid Idempotency-Key is required." });
   if (!Number.isSafeInteger(amountPaisa) || amountPaisa < 100 || amountPaisa > 100000000) return res.status(400).json({ success: false, message: "Enter a withdrawal amount between ৳1 and ৳1,000,000." });
   if (!["bkash", "nagad", "bank"].includes(method) || typeof destination !== "string") return res.status(400).json({ success: false, message: "Choose bKash, Nagad, or bank transfer and enter your payout account." });
-  if (!await PartnerProfile.exists({ user: req.auth.userId, status: "approved" })) return res.status(403).json({ success: false, message: "An Admin-approved Partner profile is required before requesting a payout." });
   const cleanDestination = destination.trim().replace(/\s+/g, " ");
   const accountDigits = cleanDestination.replace(/\D/g, "");
   if (!/^[+A-Za-z0-9][+A-Za-z0-9\s-]{5,39}$/.test(cleanDestination) || accountDigits.length < 8) return res.status(400).json({ success: false, message: "Enter a valid receiving phone number or bank account number." });

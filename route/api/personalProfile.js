@@ -1,5 +1,6 @@
 import express from "express";
 import multer from "multer";
+import { rateLimit } from "express-rate-limit";
 import {
   createProfilePhotoSignature,
   deleteProfilePhoto,
@@ -9,6 +10,7 @@ import {
 import { requireSession } from "../../utiles/session.js";
 
 const router = express.Router();
+const profilePhotoUploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: true, legacyHeaders: false });
 const profilePhotoUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024, files: 1 },
@@ -24,7 +26,7 @@ const handlePhotoUpload = (req, res, next) => profilePhotoUpload.single("file")(
 });
 router.use(requireSession);
 router.post("/upload-signature", createProfilePhotoSignature);
-router.post("/:photoType/upload", handlePhotoUpload, uploadProfilePhotoWithMulter);
+router.post("/:photoType/upload", profilePhotoUploadLimiter, handlePhotoUpload, uploadProfilePhotoWithMulter);
 router.patch("/:photoType", saveProfilePhoto);
 router.delete("/:photoType", deleteProfilePhoto);
 

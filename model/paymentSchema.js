@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 const { Schema } = mongoose;
 
 const paymentSchema = new Schema({
+  booking: { type: Schema.Types.ObjectId, ref: "Booking", default: null },
+  datingRequest: { type: Schema.Types.ObjectId, ref: "DatingRequest", default: null },
   bookingReference: { type: String, trim: true, maxlength: 100, required: true, index: true },
   payer: { type: Schema.Types.ObjectId, ref: "UserList", required: true, index: true },
   partner: { type: Schema.Types.ObjectId, ref: "UserList", default: null, index: true },
@@ -25,10 +27,21 @@ const paymentSchema = new Schema({
   providerFeeAmount: { type: Number, min: 0, default: 0 },
   taxAmount: { type: Number, min: 0, default: 0 },
   reviewNote: { type: String, trim: true, maxlength: 1000, default: "" },
+  refundReason: { type: String, trim: true, maxlength: 1000, default: "" },
+  refundRequestedBy: { type: Schema.Types.ObjectId, ref: "UserList", default: null },
+  refundRequestedAt: { type: Date, default: null },
+  refundRequestId: { type: String, trim: true, maxlength: 100, default: null },
+  refundInitiatedBy: { type: Schema.Types.ObjectId, ref: "UserList", default: null },
+  refundInitiatedAt: { type: Date, default: null },
+  refundAmount: { type: Number, min: 0, default: 0 },
+  refundFeeAmount: { type: Number, min: 0, default: 0 },
+  preRefundStatus: { type: String, enum: ["HELD", "RELEASE_PENDING", "RELEASED", "DISPUTED", null], default: null },
   reviewedBy: { type: Schema.Types.ObjectId, ref: "UserList", default: null },
 }, { timestamps: true, optimisticConcurrency: true });
 
 paymentSchema.index({ provider: 1, providerTransactionId: 1 }, { unique: true, partialFilterExpression: { providerTransactionId: { $type: "string" } } });
+paymentSchema.index({ booking: 1 }, { unique: true, partialFilterExpression: { booking: { $type: "objectId" } } });
+paymentSchema.index({ datingRequest: 1 }, { unique: true, partialFilterExpression: { datingRequest: { $type: "objectId" } } });
 paymentSchema.index({ status: 1, createdAt: -1 });
 
 export default mongoose.model("Payment", paymentSchema);

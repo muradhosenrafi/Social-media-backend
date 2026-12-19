@@ -22,6 +22,7 @@ const commentSchema = new Schema({
 
 const datingPostSchema = new Schema({
   author: { type: Schema.Types.ObjectId, ref: "UserList", required: true, index: true },
+  acceptedDatingRequest: { type: Schema.Types.ObjectId, ref: "DatingRequest", default: null, index: true },
   title: { type: String, trim: true, maxlength: 100, default: "" },
   text: { type: String, trim: true, maxlength: 1500, default: "" },
   budget: { type: Number, min: 0, default: null },

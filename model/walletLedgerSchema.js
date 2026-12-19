@@ -2,8 +2,8 @@ import mongoose from "mongoose";
 const ledgerSchema = new mongoose.Schema({
   wallet: { type: mongoose.Schema.Types.ObjectId, ref: "Wallet", required: true, index: true },
   user: { type: mongoose.Schema.Types.ObjectId, ref: "UserList", required: true, index: true },
-  kind: { type: String, enum: ["topup", "booking_hold", "booking_release", "refund", "payout_hold", "payout_release", "payout"], required: true },
-  referenceType: { type: String, enum: ["topup", "booking", "refund", "payout"], required: true },
+  kind: { type: String, enum: ["topup", "booking_hold", "booking_release", "refund", "refund_credit", "refund_debit", "payout_hold", "payout_release", "payout"], required: true },
+  referenceType: { type: String, enum: ["topup", "booking", "dating", "refund", "payout"], required: true },
   referenceId: { type: mongoose.Schema.Types.ObjectId, required: true },
   amountPaisa: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
   currency: { type: String, enum: ["BDT"], default: "BDT" },

@@ -4,8 +4,8 @@ All endpoints use the existing signed `dateNexa_session` cookie. Admin endpoints
 
 ## Account and partner
 
-- `POST /api/auth/register` accepts `accountType: "client" | "partner"`. The account type is immutable and separate from `datingRole` and system `role`. Partner registration creates a pending application; email OTP verification remains required.
-- `GET /api/partners/directory` lists only Admin-approved partner profiles and their active services.
+- `POST /api/auth/register` accepts `accountType: "client" | "partner"`. The account type is separate from `datingRole` and system `role`. Partner mode and its profile are active immediately; email OTP verification remains required.
+- `GET /api/partners/directory` lists active partner profiles that have at least one active service. Admin approval is not required to become a partner.
 - `GET /api/partners/me`, `PUT /api/partners/me` are partner-only. Service prices are integer paisa and controlled by the partner; bookings copy an immutable service snapshot.
 - `GET /api/admin/partners/applications`, `PATCH /api/admin/partners/:profileId/review` use the existing Admin session. Approve/reject/suspend actions require an audit reason; unverified applicants cannot be approved.
 

@@ -10,7 +10,7 @@ export async function listApprovedPartners(req, res) {
   try {
     const profiles = await PartnerProfile.find({ status: "approved" }).sort({ updatedAt: -1 }).skip((page - 1) * limit).limit(limit).populate("user", "username firstName lastName avatar profileImage location identityVerified").lean();
     const search = q.toLocaleLowerCase();
-    const items = profiles.map(serializeProfile).filter((profile) => !search || `${profile.name} ${profile.username} ${profile.bio} ${profile.services.map((item) => item.name).join(" ")}`.toLocaleLowerCase().includes(search));
+    const items = profiles.map(serializeProfile).filter((profile) => profile.services.some((service) => service.active) && (!search || `${profile.name} ${profile.username} ${profile.bio} ${profile.services.map((item) => item.name).join(" ")}`.toLocaleLowerCase().includes(search)));
     return res.set("Cache-Control", "private, no-store").json({ success: true, partners: items, pagination: { page, limit, count: items.length } });
   } catch (error) {
     console.error("Partner directory failed:", error.code || error.message);
@@ -30,7 +30,7 @@ export async function updateMyPartnerProfile(req, res) {
   const cleanAvailability = availability.map((slot) => ({ dayOfWeek: slot?.dayOfWeek, startMinute: slot?.startMinute, endMinute: slot?.endMinute }));
   if (cleanAvailability.some((slot) => !Number.isInteger(slot.dayOfWeek) || slot.dayOfWeek < 0 || slot.dayOfWeek > 6 || !Number.isInteger(slot.startMinute) || slot.startMinute < 0 || slot.startMinute >= 1440 || !Number.isInteger(slot.endMinute) || slot.endMinute <= slot.startMinute || slot.endMinute > 1440)) return res.status(400).json({ success: false, message: "Availability must use valid weekdays and minute ranges." });
   try {
-    const profile = await PartnerProfile.findOneAndUpdate({ user: req.auth.userId }, { $set: { bio: bio.trim(), services: cleanServices, availability: cleanAvailability } }, { new: true, runValidators: true });
+    const profile = await PartnerProfile.findOneAndUpdate({ user: req.auth.userId, status: { $in: ["pending", "approved"] } }, { $set: { bio: bio.trim(), services: cleanServices, availability: cleanAvailability, status: "approved", reviewedBy: null, reviewedAt: null, reviewReason: "" } }, { new: true, runValidators: true });
     if (!profile) return res.status(404).json({ success: false, message: "Partner application was not found." });
     return res.json({ success: true, profile: serializeProfile(profile.toObject()) });
   } catch (error) {
@@ -64,13 +64,26 @@ export async function submitPartnerApplication(req, res) {
     cleanServices.push({ name: service.name.trim(), description: typeof service.description === "string" ? service.description.trim().slice(0, 1000) : "", pricePaisa, durationMinutes, active: true });
   }
   try {
-    const existing = await PartnerProfile.findOne({ user: req.auth.userId });
-    if (existing && existing.status !== "rejected") return res.status(409).json({ success: false, message: "A partner application already exists for this account." });
-    const application = existing
-      ? await PartnerProfile.findOneAndUpdate({ _id: existing._id, status: "rejected" }, { $set: { bio: bio.trim(), services: cleanServices, status: "pending", reviewedBy: null, reviewedAt: null, reviewReason: "" } }, { new: true, runValidators: true })
-      : await PartnerProfile.create({ user: req.auth.userId, bio: bio.trim(), services: cleanServices, status: "pending" });
-    return res.status(existing ? 200 : 201).json({ success: true, application: serializeProfile(application.toObject()) });
+    const session = await mongoose.startSession();
+    let application;
+    let wasExisting = false;
+    try {
+      await session.withTransaction(async () => {
+        const existing = await PartnerProfile.findOne({ user: req.auth.userId }).session(session);
+        if (existing && existing.status !== "rejected") throw Object.assign(new Error("A partner profile already exists for this account."), { httpStatus: 409 });
+        wasExisting = Boolean(existing);
+        if (existing) {
+          application = await PartnerProfile.findOneAndUpdate({ _id: existing._id, status: "rejected" }, { $set: { bio: bio.trim(), services: cleanServices, status: "approved", reviewedBy: null, reviewedAt: null, reviewReason: "" } }, { new: true, runValidators: true, session });
+        } else {
+          [application] = await PartnerProfile.create([{ user: req.auth.userId, bio: bio.trim(), services: cleanServices, status: "approved" }], { session });
+        }
+        const promotion = await User.updateOne({ _id: req.auth.userId, role: "member", isVerified: true, accountType: "client" }, { $set: { accountType: "partner" } }, { session });
+        if (promotion.modifiedCount !== 1) throw Object.assign(new Error("This account cannot be changed to Partner. Refresh your session and try again."), { httpStatus: 409 });
+      });
+    } finally { await session.endSession(); }
+    return res.status(wasExisting ? 200 : 201).json({ success: true, application: serializeProfile(application.toObject()) });
   } catch (error) {
+    if (error.httpStatus) return res.status(error.httpStatus).json({ success: false, message: error.message });
     if (error.code === 11000) return res.status(409).json({ success: false, message: "A partner application already exists for this account." });
     console.error("Partner application submission failed:", error.code || error.message);
     return res.status(500).json({ success: false, message: "Could not submit the partner application." });
@@ -79,6 +92,7 @@ export async function submitPartnerApplication(req, res) {
 
 export async function getMyPartnerProfile(req, res) {
   try {
+    await PartnerProfile.updateOne({ user: req.auth.userId, status: "pending" }, { $set: { status: "approved", reviewedBy: null, reviewedAt: null, reviewReason: "" } });
     const profile = await PartnerProfile.findOne({ user: req.auth.userId }).populate("user", "username firstName lastName avatar profileImage").lean();
     if (!profile) return res.status(404).json({ success: false, message: "Partner application was not found." });
     return res.json({ success: true, profile: serializeProfile(profile) });

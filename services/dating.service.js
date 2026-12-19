@@ -40,6 +40,7 @@ function serializeRequest(reqDoc) {
     id: String(reqDoc._id),
     postId: String(reqDoc.post),
     status: reqDoc.status,
+    budget: reqDoc.budgetSnapshot ?? null,
     requester,
     createdAt: reqDoc.createdAt,
     respondedAt: reqDoc.respondedAt || null,
@@ -103,6 +104,10 @@ function serializePost(post, currentUserId, myRole, requestsByPost) {
     myRequest: myReq ? { id: String(myReq._id), status: myRequestStatus } : null,
     incomingRequests,
     acceptedRequest: acceptedReq ? serializeRequest(acceptedReq) : null,
+    acceptedOwner: acceptedReq ? buildUserSummary(author) : null,
+    acceptedRequester: acceptedReq?.requester && typeof acceptedReq.requester === "object" ? buildUserSummary(acceptedReq.requester) : null,
+    acceptedClient: acceptedReq ? (userRole(author) === "client" ? buildUserSummary(author) : (acceptedReq.requester && typeof acceptedReq.requester === "object" ? buildUserSummary(acceptedReq.requester) : null)) : null,
+    acceptedPartner: acceptedReq ? (userRole(author) === "partner" ? buildUserSummary(author) : (acceptedReq.requester && typeof acceptedReq.requester === "object" ? buildUserSummary(acceptedReq.requester) : null)) : null,
     uiStatus,
   };
 }
@@ -292,6 +297,12 @@ export async function respondToDatingRequest({ requestId, ownerId, ownerUser, ac
   }
 
   const nextStatus = action === "accept" ? "accepted" : "rejected";
+  if (action === "accept") {
+    if (await DatingRequest.exists({ post: reqDoc.post, status: "accepted", _id: { $ne: reqDoc._id } })) throw serviceError("এই পোস্টে ইতিমধ্যে অন্য একটি রিকোয়েস্ট গ্রহণ করা হয়েছে।", 409);
+    const post = await DatingPost.findOneAndUpdate({ _id: reqDoc.post, acceptedDatingRequest: null }, { $set: { acceptedDatingRequest: reqDoc._id } }, { new: true }).select("budget").lean();
+    if (!post || !Number.isFinite(Number(post.budget)) || Number(post.budget) <= 0) throw serviceError("পোস্টে payment price নির্ধারিত নেই।", 409);
+    reqDoc.budgetSnapshot = Number(post.budget);
+  }
   reqDoc.status = nextStatus;
   reqDoc.respondedAt = new Date();
   await reqDoc.save();
@@ -319,6 +330,19 @@ export async function respondToDatingRequest({ requestId, ownerId, ownerUser, ac
       uiStatus: action === "accept" ? "accepted" : "none",
     },
   };
+}
+
+export async function cancelAcceptedDatingRequest({ requestId, userId }) {
+  const request = await DatingRequest.findOne({ _id: requestId, status: "accepted" }).populate("post", "title").lean();
+  if (!request) throw serviceError("কনফার্মড রিকোয়েস্টটি পাওয়া যায়নি।", 404);
+  const client = await User.findOne({ _id: { $in: [request.owner, request.requester] }, accountType: "client" }).select("_id").lean();
+  if (!client || String(client._id) !== String(userId)) throw serviceError("শুধু ক্লায়েন্ট পেমেন্টের আগে এই রিকোয়েস্ট বাতিল করতে পারবেন।", 403);
+  if (request.paymentStartedAt || await Payment.exists({ datingRequest: request._id })) throw serviceError("পেমেন্ট শুরু হওয়ার পর এখান থেকে বাতিল করা যাবে না। Issue report করে Admin review নিন।", 409);
+  const updated = await DatingRequest.findOneAndUpdate({ _id: request._id, status: "accepted", paymentStartedAt: null }, { $set: { status: "cancelled", respondedAt: new Date() } }, { new: true });
+  if (!updated) throw serviceError("রিকোয়েস্টটি ইতিমধ্যে আপডেট হয়েছে।", 409);
+  await DatingPost.updateOne({ _id: request.post?._id || request.post, acceptedDatingRequest: request._id }, { $set: { acceptedDatingRequest: null } });
+  await createNotification({ recipient: String(request.owner) === String(userId) ? request.requester : request.owner, actor: userId, type: "dating_request", title: "কনফার্মড রিকোয়েস্ট বাতিল হয়েছে", message: "ক্লায়েন্ট পেমেন্টের আগে কনফার্মড রিকোয়েস্টটি বাতিল করেছেন।", href: "/dating?tab=conf" });
+  return { success: true, message: "পেমেন্টের আগে রিকোয়েস্ট বাতিল করা হয়েছে।" };
 }
 
 export async function toggleLikeDatingPost({ postId, userId }) {
@@ -368,7 +392,7 @@ export async function incrementShareDatingPost({ postId }) {
 }
 
 export async function listUserDatingPayments({ userId, accountType, page, limit }) {
-  const filter = { $or: [{ payer: userId }, { partner: userId }] };
+  const filter = { datingRequest: { $ne: null }, $or: [{ payer: userId }, { partner: userId }] };
   const [records, total, pendingCount] = await Promise.all([
     Payment.find(filter)
       .sort({ createdAt: -1 })
@@ -376,6 +400,7 @@ export async function listUserDatingPayments({ userId, accountType, page, limit 
       .limit(limit)
       .populate("payer", "username firstName lastName avatar profileImage")
       .populate("partner", "username firstName lastName avatar profileImage")
+      .populate({ path: "datingRequest", populate: [{ path: "post", select: "title budget duration location" }, { path: "owner", select: AUTHOR_FIELDS }, { path: "requester", select: AUTHOR_FIELDS }] })
       .lean(),
     Payment.countDocuments(filter),
     getPendingCount(userId),
@@ -388,19 +413,28 @@ export async function listUserDatingPayments({ userId, accountType, page, limit 
     payments: records.map((item) => ({
       id: String(item._id),
       bookingReference: item.bookingReference,
+      datingRequestId: item.datingRequest ? String(item.datingRequest._id) : null,
+      postId: item.datingRequest?.post ? String(item.datingRequest.post._id) : null,
+      postTitle: item.datingRequest?.post?.title || "",
+      postBudget: item.datingRequest?.post?.budget ?? null,
+      client: item.datingRequest ? buildUserSummary(userRole(item.datingRequest.owner) === "client" ? item.datingRequest.owner : item.datingRequest.requester) : null,
+      clientConfirmedAt: item.clientConfirmedAt || null,
+      partnerConfirmedAt: item.partnerConfirmedAt || null,
       amount: item.amount,
       currency: item.currency || "BDT",
       method: item.method,
       provider: item.provider || "manual",
       providerTransactionId: item.providerTransactionId || null,
       status: item.status,
+      refundReason: item.refundReason || "",
+      refundRequestedAt: item.refundRequestedAt || null,
       commissionAmount: item.commissionAmount || 0,
       partnerAmount: item.partnerAmount || 0,
       payer: item.payer
-        ? { id: String(item.payer._id), name: displayName(item.payer), username: item.payer.username }
+        ? { id: String(item.payer._id), name: displayName(item.payer), username: item.payer.username, avatar: item.payer.avatar || item.payer.profileImage || null }
         : null,
       partner: item.partner
-        ? { id: String(item.partner._id), name: displayName(item.partner), username: item.partner.username }
+        ? { id: String(item.partner._id), name: displayName(item.partner), username: item.partner.username, avatar: item.partner.avatar || item.partner.profileImage || null }
         : null,
       createdAt: item.createdAt,
     })),

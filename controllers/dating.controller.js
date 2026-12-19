@@ -1,5 +1,6 @@
 import {
   addCommentToDatingPost,
+  cancelAcceptedDatingRequest,
   createDatingPost,
   incrementShareDatingPost,
   listDatingPosts,
@@ -147,5 +148,26 @@ export async function listDatingPayments(req, res) {
     return res.set("Cache-Control", "private, no-store").json({ success: true, ...result });
   } catch (error) {
     return handleError(res, error, "পেমেন্ট হিস্ট্রি লোড করা যায়নি।");
+  }
+}
+
+export async function confirmDatingPayment(req, res) {
+  return res.status(410).json({ success: false, message: "This legacy dating payment endpoint is disabled. Use an accepted booking and its wallet payment flow." });
+}
+
+export async function confirmDatingCompletion(req, res) {
+  return res.status(410).json({ success: false, message: "This legacy completion endpoint is disabled. Confirm completion from the related booking instead." });
+}
+
+export async function cancelDatingPayment(req, res) {
+  return res.status(410).json({ success: false, message: "This legacy cancellation endpoint is disabled. Use the booking cancellation or dispute flow." });
+}
+
+export async function cancelAcceptedDating(req, res) {
+  try {
+    const result = await cancelAcceptedDatingRequest({ requestId: req.params.id, userId: req.auth.userId });
+    return res.json(result);
+  } catch (error) {
+    return handleError(res, error, "রিকোয়েস্ট বাতিল করা যায়নি।");
   }
 }
