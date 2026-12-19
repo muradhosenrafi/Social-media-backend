@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { randomUUID } from "node:crypto";
 
 const { Schema } = mongoose;
 
@@ -134,10 +135,31 @@ const userSchema = new Schema({
     default: false,
   },
 
+  sessionVersion: {
+    type: String,
+    default: () => randomUUID(),
+    select: false,
+  },
+
   otp: {
     type: String,
     select: false,
   },
+
+  otpAttempts: {
+    type: Number,
+    default: 0,
+    select: false,
+  },
+
+  twoFactorEnabled: { type: Boolean, default: false, index: true },
+  twoFactorSecret: { type: String, select: false },
+  twoFactorPendingSecret: { type: String, select: false },
+  twoFactorPendingExpiresAt: { type: Date, select: false },
+  twoFactorLastCounter: { type: Number, select: false },
+  loginOtpHash: { type: String, select: false },
+  loginOtpExpiresAt: { type: Date, select: false },
+  loginOtpAttempts: { type: Number, default: 0, select: false },
 
   otpExpiresAt: {
     type: Date,

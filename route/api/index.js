@@ -3,6 +3,7 @@ import Registration from "./auth/registion.js";
 import Login from "./auth/login.js";
 import Otp from "./auth/otp.js"
 import passwordResetRoutes from "./auth/passwordReset.js";
+import securityRoutes from "./auth/security.js";
 import sessionRoutes from "./auth/session.js";
 import profileRoutes from "./profile.js";
 import userRoutes from "./users.js";
@@ -27,6 +28,7 @@ _.use("/auth", Registration);
 _.use("/auth", Login);
 _.use("/auth", Otp);
 _.use("/auth", passwordResetRoutes);
+_.use("/auth", securityRoutes);
 _.use("/auth", sessionRoutes);
 _.use("/profile", profileRoutes);
 _.use("/users", userRoutes);

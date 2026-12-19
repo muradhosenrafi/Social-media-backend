@@ -7,6 +7,7 @@ import emailSender from "../utiles/emailSender.js";
 import { getIpLocation, needsGpsLocation } from "../utiles/ipLocation.js";
 import { getGpsLocation } from "../utiles/gpsLocation.js";
 import PartnerProfile from "../model/partnerProfileSchema.js";
+import { createHash } from "node:crypto";
 
 
 // this post method
@@ -16,6 +17,7 @@ const registionController = async (req, res) => {
       username,
       email,
       password,
+      confirmPassword,
       firstName,
       lastName,
       gender,
@@ -24,26 +26,28 @@ const registionController = async (req, res) => {
       avatar,
       profileImage,
     } = req.body;
-    // Account type is selected during registration; Partner listings remain
-    // private until the Admin approves the pending profile.
+    // Account type is selected during registration. Partner mode is available
+    // immediately; Admin approval is not required to use the partner dashboard.
     const accountType = req.body?.accountType === "partner" ? "partner" : req.body?.accountType === "client" || !req.body?.accountType ? "client" : null;
     if (!accountType) return res.status(400).json({ success: false, message: "Choose Client or Partner for your account type." });
+    email = typeof email === "string" ? email.trim().toLowerCase() : "";
     username = typeof username === "string" ? username.trim().toLowerCase() : "";
     if (!/^[a-z0-9._]{3,30}$/.test(username)) {
       return res.status(400).json({ success: false, message: "Username must be 3–30 characters using letters, numbers, dots, or underscores." });
     }
     if (!email) {
-      return res.send("email required");
+      return res.status(400).json({ success: false, message: "Email is required to receive the registration code." });
     }
     if (!emailRegex(email)) {
-      return res.send("valid email required");
+      return res.status(400).json({ success: false, message: "Enter a valid email address." });
     }
     if (!password) {
-      return res.send("password required");
+      return res.status(400).json({ success: false, message: "Password is required." });
     }
     if (!passwordRegex(password)) {
-      return res.send("valid password required");
+      return res.status(400).json({ success: false, message: "Use a password with 8–64 characters, at least one letter and one number." });
     }
+    if (password !== confirmPassword) return res.status(400).json({ success: false, message: "Password and confirmation do not match." });
 
     const existingUser = await userSchema.findOne({ email });
    if (existingUser) {
@@ -95,7 +99,8 @@ const registionController = async (req, res) => {
       phone,
       location: location || undefined,
       password: hash,
-      otp,
+      otp: createHash("sha256").update(otp).digest("hex"),
+      otpAttempts: 0,
       otpExpiresAt,
       isVerified: false,
       accountType,
@@ -104,7 +109,7 @@ const registionController = async (req, res) => {
     await data.save();
 
     if (accountType === "partner") {
-      try { await PartnerProfile.create({ user: data._id, status: "pending" }); }
+      try { await PartnerProfile.create({ user: data._id, status: "approved" }); }
       catch (profileError) {
         await userSchema.deleteOne({ _id: data._id, isVerified: false });
         throw profileError;

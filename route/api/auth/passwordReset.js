@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import nodemailer from "nodemailer";
 import bcrypt from "bcryptjs";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 import User from "../../../model/userSchima.js";
 
@@ -223,7 +223,7 @@ router.post("/reset-password", resetLimiter, async (req, res) => {
   if (
     typeof password !== "string" ||
     password.length < 8 ||
-    Buffer.byteLength(password, "utf8") > 72
+    Buffer.byteLength(password, "utf8") > 64
   ) {
     return res.status(400).json({
       success: false,
@@ -251,6 +251,7 @@ router.post("/reset-password", resetLimiter, async (req, res) => {
       {
         $set: {
           password: passwordHash,
+          sessionVersion: randomUUID(),
         },
         $unset: {
           resetTokenHash: "",

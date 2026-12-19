@@ -22,6 +22,7 @@ export function buildOtpEmail({
   otp,
   username = "",
   otpExpiresAt,
+  purpose = "verification",
 } = {}) {
   const recipient =
     typeof email === "string" ? email.trim().toLowerCase() : "";
@@ -59,11 +60,12 @@ export function buildOtpEmail({
     hour12: true,
   }).format(expiry);
 
-  const subject = "DateNexa — Your email verification code";
+  const isLoginCode = purpose === "login";
+  const subject = isLoginCode ? "DateNexa — Your login code" : "DateNexa — Your email verification code";
 
   const text = `Hi ${name},
 
-Your DateNexa verification code is: ${code}
+Your DateNexa ${isLoginCode ? "login" : "verification"} code is: ${code}
 
 Enter this code in the verification panel.
 It expires at ${expiryTime} (Bangladesh time).
@@ -94,7 +96,7 @@ DateNexa`;
 <body style="margin:0;padding:0;background-color:#090b16;color:#edeaf9;font-family:Arial,Helvetica,sans-serif;">
 
   <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">
-    Your DateNexa email verification code is inside.
+    Your DateNexa ${isLoginCode ? "login" : "email verification"} code is inside.
   </div>
 
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#090b16">
@@ -135,7 +137,7 @@ DateNexa`;
               </p>
 
               <h1 class="title" style="margin:0;font-size:34px;line-height:43px;letter-spacing:-1px;color:#ffffff;">
-                Verify your email<span style="color:#ff77ad;">.</span>
+                ${isLoginCode ? "Confirm your login" : "Verify your email"}<span style="color:#ff77ad;">.</span>
               </h1>
 
               <p style="margin:24px 0 8px;font-size:14px;line-height:23px;color:#e5dff0;">
@@ -143,8 +145,7 @@ DateNexa`;
               </p>
 
               <p style="margin:0 0 25px;font-size:14px;line-height:24px;color:#a5a0b8;">
-                Enter this code in DateNexa to verify your email and finish
-                creating your account.
+                ${isLoginCode ? "Enter this code in DateNexa to finish signing in." : "Enter this code in DateNexa to verify your email and finish creating your account."}
               </p>
 
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
@@ -153,10 +154,10 @@ DateNexa`;
                   <td align="center" style="padding:23px 12px 21px;">
 
                     <p style="margin:0 0 13px;font-size:10px;line-height:16px;font-weight:bold;letter-spacing:2px;color:#bcadd8;">
-                      YOUR VERIFICATION CODE
+                      ${isLoginCode ? "YOUR LOGIN CODE" : "YOUR VERIFICATION CODE"}
                     </p>
 
-                    <code class="code" dir="ltr" aria-label="Your six-digit verification code"
+                    <code class="code" dir="ltr" aria-label="Your six-digit ${isLoginCode ? "login" : "verification"} code"
                       style="display:block;padding:4px 8px;font-family:Consolas,'Courier New',monospace;font-size:38px;line-height:54px;font-weight:bold;letter-spacing:6px;color:#fff0f6;white-space:nowrap;user-select:all;-webkit-user-select:all;-moz-user-select:all;-ms-user-select:all;">${code}</code>
 
                     <p style="margin:12px 0 0;font-size:11px;line-height:18px;color:#aca1bd;">

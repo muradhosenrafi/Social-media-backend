@@ -1,6 +1,6 @@
 import express from "express";
 import { rateLimit } from "express-rate-limit";
-import { confirmBookingCompletion, createBookingRequest, listMyBookings, payForBooking, raiseBookingDispute, respondToBooking } from "../../controllers/bookingControllers.js";
+import { cancelBookingBeforePayment, confirmBookingCompletion, createBookingRequest, listMyBookings, payForBooking, raiseBookingDispute, respondToBooking } from "../../controllers/bookingControllers.js";
 import { requireAccountType } from "../../middlewars/requireAccountType.js";
 import { requireSession } from "../../utiles/session.js";
 
@@ -11,6 +11,7 @@ router.get("/client", requireAccountType("client"), listMyBookings);
 router.get("/partner", requireAccountType("partner"), listMyBookings);
 router.patch("/:bookingId/respond", requireAccountType("partner"), bookingLimiter, respondToBooking);
 router.post("/:bookingId/pay", requireAccountType("client"), bookingLimiter, payForBooking);
+router.delete("/:bookingId", requireAccountType("client"), bookingLimiter, cancelBookingBeforePayment);
 router.post("/:bookingId/confirm-completion", requireSession, bookingLimiter, confirmBookingCompletion);
 router.post("/:bookingId/dispute", requireSession, bookingLimiter, raiseBookingDispute);
 export default router;
